@@ -1,0 +1,26 @@
+# Démarrage complet : docker compose up -d --build
+# puis (une seule fois) : docker compose exec app npm run seed
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    env_file: ./server/.env
+    environment:
+      MONGO_URI: mongodb://mongo:27017/litan
+      NODE_ENV: production
+    ports:
+      - "5000:5000"
+    volumes:
+      - uploads:/app/server/uploads
+
+volumes:
+  mongo-data:
+  uploads:
