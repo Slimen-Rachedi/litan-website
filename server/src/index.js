@@ -14,6 +14,8 @@ import publicationRoutes from './routes/publications.js';
 import offerRoutes, { expireOffers } from './routes/offers.js';
 import miscRoutes from './routes/misc.js';
 import { newsRouter, eventsRouter, projectsRouter, equipmentRouter, linksRouter } from './routes/content.js';
+import notificationRoutes, { eventsLog } from './routes/notifications.js';
+import { registerNotificationSubscribers } from './notifications/service.js';
 
 if (!process.env.JWT_SECRET) {
   console.error('JWT_SECRET manquant : copiez .env.example vers .env et complétez-le.');
@@ -59,6 +61,8 @@ app.use('/api/events', eventsRouter);
 app.use('/api/projects', projectsRouter);
 app.use('/api/equipment', equipmentRouter);
 app.use('/api/links', linksRouter);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/admin/events', eventsLog);
 app.use('/api', miscRoutes);
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
@@ -80,6 +84,9 @@ app.use((err, _req, res, _next) => {
   console.error(err);
   res.status(500).json({ message: 'Erreur interne du serveur' });
 });
+
+// Abonnés du bus d'événements (notifications internes et e-mails)
+registerNotificationSubscribers();
 
 const PORT = process.env.PORT || 5000;
 connectDB(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/litan')

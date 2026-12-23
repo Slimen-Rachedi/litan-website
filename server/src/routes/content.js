@@ -8,9 +8,18 @@ import mongoose from 'mongoose';
 import { News, Event, Project, Equipment, Link } from '../models/Content.js';
 import { ah, pick } from '../utils/helpers.js';
 import { requireAuth, requireStaff, requireEditor, canManageTeam, isStaff } from '../middleware/auth.js';
+import { publish } from '../events/bus.js';
 
-function crud(Model, { fields, populate = '', sort = { createdAt: -1 }, publicFilter = () => ({}), queryFilter = () => ({}), staffOnly = false, transform = (d) => d }) {
+function crud(Model, { entity, fields, populate = '', sort = { createdAt: -1 }, publicFilter = () => ({}), queryFilter = () => ({}), staffOnly = false, transform = (d) => d }) {
   const r = Router();
+
+  const label = (d) => d.title || d.name || String(d._id);
+  const emit = (req, action, d) =>
+    publish(`${entity}.${action}`, {
+      actor: req.user,
+      target: { kind: entity, id: d._id, label: label(d) },
+      data: { team: d.team ? String(d.team._id || d.team) : null, start: d.start, published: d.published }
+    });
 
   const canWrite = (req, teamId) => (staffOnly ? isStaff(req.user) : canManageTeam(req, teamId));
 
@@ -40,7 +49,9 @@ function crud(Model, { fields, populate = '', sort = { createdAt: -1 }, publicFi
     if (data.team === '') data.team = null;
     if (!canWrite(req, data.team)) return res.status(403).json({ message: 'Choisissez une équipe dont vous êtes responsable' });
     if (Model.schema.path('author')) data.author = req.user._id;
-    res.status(201).json(await Model.create(data));
+    const doc = await Model.create(data);
+    emit(req, 'created', doc);
+    res.status(201).json(doc);
   }));
 
   r.put('/:id', requireAuth, ah(async (req, res) => {
@@ -53,6 +64,7 @@ function crud(Model, { fields, populate = '', sort = { createdAt: -1 }, publicFi
     }
     Object.assign(doc, data);
     await doc.save();
+    emit(req, 'updated', doc);
     res.json(doc);
   }));
 
@@ -61,6 +73,7 @@ function crud(Model, { fields, populate = '', sort = { createdAt: -1 }, publicFi
     if (!doc) return res.status(404).json({ message: 'Introuvable' });
     if (!canWrite(req, doc.team)) return res.status(403).json({ message: 'Suppression non autorisée' });
     await doc.deleteOne();
+    emit(req, 'deleted', doc);
     res.json({ ok: true });
   }));
 
@@ -68,6 +81,7 @@ function crud(Model, { fields, populate = '', sort = { createdAt: -1 }, publicFi
 }
 
 export const newsRouter = crud(News, {
+  entity: 'news',
   fields: ['title', 'title_en', 'summary', 'summary_en', 'content', 'content_en', 'image', 'team', 'published', 'date'],
   populate: [{ path: 'team', select: 'name slug' }, { path: 'author', select: 'firstName lastName' }],
   sort: { date: -1 },
@@ -75,6 +89,7 @@ export const newsRouter = crud(News, {
 });
 
 export const eventsRouter = crud(Event, {
+  entity: 'event',
   fields: ['title', 'title_en', 'type', 'start', 'end', 'location', 'speaker', 'description', 'description_en', 'team'],
   populate: { path: 'team', select: 'name slug' },
   sort: { start: 1 },
@@ -92,6 +107,7 @@ export const eventsRouter = crud(Event, {
 });
 
 export const projectsRouter = crud(Project, {
+  entity: 'project',
   fields: ['title', 'title_en', 'acronym', 'summary', 'summary_en', 'description', 'description_en', 'team', 'members', 'partners', 'funding', 'startDate', 'endDate', 'status', 'image', 'url'],
   populate: [{ path: 'team', select: 'name slug' }, { path: 'members', select: 'firstName lastName photo' }],
   sort: { startDate: -1 },
@@ -103,6 +119,7 @@ export const projectsRouter = crud(Project, {
  * (permanents et associés). Les visiteurs ne voient jamais le bouton « Réserver ».
  */
 export const equipmentRouter = crud(Equipment, {
+  entity: 'equipment',
   fields: ['name', 'name_en', 'category', 'description', 'description_en', 'specs', 'photos', 'team', 'location', 'quantity', 'reservable', 'reservationUrl'],
   populate: { path: 'team', select: 'name slug' },
   sort: { name: 1 },
@@ -117,6 +134,7 @@ export const equipmentRouter = crud(Equipment, {
 });
 
 export const linksRouter = crud(Link, {
+  entity: 'link',
   fields: ['title', 'title_en', 'url', 'description', 'description_en', 'category', 'visibility', 'order'],
   sort: { category: 1, order: 1, title: 1 },
   staffOnly: true,

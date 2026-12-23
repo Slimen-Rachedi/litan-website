@@ -8,6 +8,7 @@ import { Offer } from '../models/Offer.js';
 import { ah, pick, slugify } from '../utils/helpers.js';
 import { requireAuth, requireStaff, canManageTeam, isStaff } from '../middleware/auth.js';
 import { cardProfile } from '../utils/visibility.js';
+import { publish } from '../events/bus.js';
 
 const router = Router();
 
@@ -51,6 +52,8 @@ router.post('/', requireAuth, requireStaff, ah(async (req, res) => {
   if (!data.leader) data.leader = null;
   const team = await Team.create(data);
   if (team.leader) await User.updateOne({ _id: team.leader }, { team: team._id });
+  publish('team.created', { actor: req.user, target: { kind: 'team', id: team._id, label: team.name } });
+  if (team.leader) publish('team.leader_assigned', { actor: req.user, target: { kind: 'team', id: team._id, label: team.name }, data: { leader: String(team.leader) } });
   res.status(201).json(team);
 }));
 
@@ -66,8 +69,12 @@ router.put('/:id', requireAuth, ah(async (req, res) => {
   if (data.slug) data.slug = slugify(data.slug);
   else delete data.slug;
   if (data.leader === '') data.leader = null;
+  const previousLeader = team.leader ? String(team.leader) : null;
   Object.assign(team, data);
   await team.save();
+  const tgt = { kind: 'team', id: team._id, label: team.name };
+  publish('team.updated', { actor: req.user, target: tgt, data: { fields: Object.keys(data) } });
+  if (team.leader && String(team.leader) !== previousLeader) publish('team.leader_assigned', { actor: req.user, target: tgt, data: { leader: String(team.leader) } });
   if (team.leader) await User.updateOne({ _id: team.leader, team: null }, { team: team._id });
   res.json(team);
 }));
@@ -109,6 +116,7 @@ router.post('/:id/merge', requireAuth, requireStaff, ah(async (req, res) => {
   source.active = false;
   source.mergedInto = t;
   await source.save();
+  publish('team.merged', { actor: req.user, target: { kind: 'team', id: source._id, label: source.name }, data: { targetId: String(t), targetName: target.name, targetSlug: target.slug } });
   res.json({ ok: true, target });
 }));
 

@@ -9,12 +9,15 @@ import { requireAuth, requireStaff } from '../middleware/auth.js';
 import { uploadImage } from '../middleware/upload.js';
 import { filterProfile, cardProfile, viewerLevel } from '../utils/visibility.js';
 import { buildCV } from '../utils/pdf.js';
+import { publish } from '../events/bus.js';
+
+const ROLE_LABELS = { member: 'Membre', director: 'Directeur', admin: 'Administrateur' };
 
 const router = Router();
 
 const PROFILE_FIELDS = [
   'firstName', 'lastName', 'grade', 'grade_en', 'bio', 'bio_en', 'phone', 'office',
-  'researchAreas', 'links', 'education', 'experience', 'works', 'visibility', 'photo'
+  'researchAreas', 'links', 'education', 'experience', 'works', 'visibility', 'photo', 'notifyByEmail'
 ];
 
 // ================= Espace personnel =================
@@ -68,9 +71,16 @@ router.get('/:id', ah(async (req, res) => {
   res.json({ ...profile, publications, ledTeams: led });
 }));
 
-/** CV PDF généré à partir du profil. ?lang=fr|en&template=classic|modern */
-router.get('/:id/cv', ah(async (req, res) => {
+/**
+ * CV PDF généré à partir du profil. ?lang=fr|en&template=classic|modern
+ * Règle du Sprint 2 (section 3) : le CV n'est accessible qu'à son propriétaire
+ * (et à la direction).
+ */
+router.get('/:id/cv', requireAuth, ah(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).end();
+  if (req.user._id.toString() !== req.params.id && !['director', 'admin'].includes(req.user.role)) {
+    return res.status(403).json({ message: 'Le CV n’est accessible qu’à son propriétaire' });
+  }
   const user = await User.findOne({ _id: req.params.id, status: 'active' }).populate('team', 'name name_en');
   if (!user) return res.status(404).json({ message: 'Membre introuvable' });
   const profile = filterProfile(user, viewerLevel(req.user, user));
@@ -78,6 +88,7 @@ router.get('/:id/cv', ah(async (req, res) => {
   const publications = await Publication.find({ 'authors.user': user._id, hidden: false }).sort({ year: -1 });
   const lang = req.query.lang === 'en' ? 'en' : 'fr';
   const template = req.query.template === 'modern' ? 'modern' : 'classic';
+  publish('document.generated', { actor: req.user || null, target: { kind: 'user', id: user._id, label: `CV ${user.firstName} ${user.lastName}` }, data: { document: 'cv', template, lang } });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="CV_${user.lastName}_${lang}.pdf"`);
   buildCV(res, profile, publications, {
@@ -106,8 +117,15 @@ adminUsers.patch('/:id', ah(async (req, res) => {
   if (data.team === '') data.team = null;
   // Seul un administrateur peut nommer un autre administrateur
   if (data.role === 'admin' && req.user.role !== 'admin') return res.status(403).json({ message: 'Réservé à l’administrateur' });
+  const before = await User.findById(req.params.id).select('status role');
+  if (!before) return res.status(404).json({ message: 'Utilisateur introuvable' });
   const user = await User.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true }).populate('team', 'name');
-  if (!user) return res.status(404).json({ message: 'Utilisateur introuvable' });
+  const target = { kind: 'user', id: user._id, label: `${user.firstName} ${user.lastName}`.trim() || user.email };
+  if (data.status && data.status !== before.status) {
+    const type = { active: 'user.approved', rejected: 'user.rejected', disabled: 'user.disabled' }[data.status];
+    if (type) publish(type, { actor: req.user, target, data: { from: before.status } });
+  }
+  if (data.role && data.role !== before.role) publish('user.role_changed', { actor: req.user, target, data: { role: data.role, roleLabel: ROLE_LABELS[data.role] } });
   res.json(user);
 }));
 
@@ -133,6 +151,7 @@ adminUsers.post('/', ah(async (req, res) => {
     inviteLink = `${process.env.CLIENT_URL || ''}/activation/${user.inviteToken}`;
   }
   await user.save();
+  publish('user.invited', { actor: req.user, target: { kind: 'user', id: user._id, label: user.email }, data: { withPassword: !!inviteLink, role: user.role } });
   res.status(201).json({ user, inviteLink });
 }));
 

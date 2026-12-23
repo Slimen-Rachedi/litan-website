@@ -94,6 +94,8 @@ const userSchema = new mongoose.Schema(
       profile: visibilityField('public') // fiche entière : si "internal", absente de l'annuaire public
     },
 
+    notifyByEmail: { type: Boolean, default: true }, // recevoir aussi les notifications par e-mail
+
     lastLogin: Date
   },
   { timestamps: true }

@@ -16,6 +16,8 @@ import MyPublications from './pages/member/MyPublications';
 import MyOffers, { OfferReview } from './pages/member/Offers';
 import { TeamManage, TeamContent } from './pages/member/Team';
 import { AdminLayout, Dashboard, Users, TeamsAdmin, Messages, SettingsPage } from './pages/admin/Admin';
+import Notifications from './pages/member/Notifications';
+import EventLog from './pages/admin/EventLog';
 
 function NotFound() {
   const { t } = useLang();
@@ -64,6 +66,7 @@ export default function App() {
           <Route path="equipe/:id" element={<TeamManage />} />
           <Route path="contenus" element={<TeamContent />} />
           <Route path="validation" element={<OfferReview />} />
+          <Route path="notifications" element={<Notifications />} />
           <Route path="mot-de-passe" element={<Password />} />
         </Route>
 
@@ -75,6 +78,7 @@ export default function App() {
           <Route path="contenus" element={<TeamContent staffLinks />} />
           <Route path="offres" element={<OfferReview />} />
           <Route path="messages" element={<Messages />} />
+          <Route path="journal" element={<EventLog />} />
           <Route path="reglages" element={<SettingsPage />} />
         </Route>
 

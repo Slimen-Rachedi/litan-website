@@ -89,7 +89,15 @@ const fr = {
     role: 'Rôle', roles: { member: 'Membre', director: 'Directeur', admin: 'Administrateur' }, memberType: 'Type',
     statuses: { pending: 'En attente', active: 'Actif', rejected: 'Refusé', disabled: 'Désactivé' },
     pubsByYear: 'Publications par année', pubsByTeam: 'Publications par équipe', membersByCategory: 'Membres par catégorie',
+    journal: 'Journal des événements', refresh: 'Actualiser', event: 'Événement', actor: 'Auteur', target: 'Objet', eventsCount: 'événements enregistrés',
+    journalHelp: 'Chaque action importante publie un événement sur le bus du site : il est enregistré ici, puis transmis aux abonnés (notifications internes et e-mails).',
     unread: 'non lus', pendingOffers: 'offres à valider', pendingUsers: 'comptes à valider'
+  },
+  notif: {
+    title: 'Notifications', readAll: 'Tout marquer comme lu', seeAll: 'Voir toutes les notifications', empty: 'Aucune notification.',
+    unread: 'Non lues', markRead: 'Marquer comme lue', markUnread: 'Marquer non lue',
+    emailPref: 'Recevoir aussi mes notifications par e-mail',
+    emailOn: 'L’envoi d’e-mails est actif sur ce site.', emailOff: 'L’envoi d’e-mails n’est pas encore configuré sur ce site (serveur SMTP) : seules les notifications internes sont envoyées.'
   },
   footer: { rights: 'Tous droits réservés', privacy: 'Données personnelles : chaque membre contrôle la visibilité de ses informations (loi n° 18-07).' }
 };

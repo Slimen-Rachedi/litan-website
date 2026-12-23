@@ -7,6 +7,9 @@ import { Offer, Application } from '../models/Offer.js';
 import { ah, pick } from '../utils/helpers.js';
 import { requireAuth, requireEditor, canManageTeam, isStaff } from '../middleware/auth.js';
 import { uploadCV, APPLICATIONS_DIR } from '../middleware/upload.js';
+import { publish } from '../events/bus.js';
+
+const offerTarget = (o) => ({ kind: 'offer', id: o._id, label: o.title });
 
 const router = Router();
 const FIELDS = ['type', 'title', 'title_en', 'description', 'description_en', 'requirements', 'supervisor', 'coSupervisors', 'contactEmail', 'team', 'duration', 'deadline', 'allowApplications'];
@@ -18,8 +21,11 @@ const isPublic = (o) => o.status === 'approved' && new Date(o.deadline) >= today
 
 /** Tâche planifiée : une offre approuvée dont l'échéance est passée devient « expirée ». */
 export async function expireOffers() {
-  const r = await Offer.updateMany({ status: 'approved', deadline: { $lt: today() } }, { status: 'expired' });
-  if (r.modifiedCount) console.log(`[offres] ${r.modifiedCount} offre(s) expirée(s)`);
+  const due = await Offer.find({ status: 'approved', deadline: { $lt: today() } }).select('title team');
+  if (!due.length) return;
+  await Offer.updateMany({ _id: { $in: due.map((o) => o._id) } }, { status: 'expired' });
+  due.forEach((o) => publish('offer.expired', { target: offerTarget(o), data: { team: String(o.team) } }));
+  console.log(`[offres] ${due.length} offre(s) expirée(s)`);
 }
 
 function publicView(o) {
@@ -70,7 +76,9 @@ router.post('/', requireAuth, ah(async (req, res) => {
     data.status = 'approved';
     data.reviewedBy = req.user._id;
   }
-  res.status(201).json(await Offer.create(data));
+  const offer = await Offer.create(data);
+  publish(offer.status === 'approved' ? 'offer.approved' : 'offer.submitted', { actor: req.user, target: offerTarget(offer), data: { team: String(offer.team), type: offer.type, auto: offer.status === 'approved' } });
+  res.status(201).json(offer);
 }));
 
 router.put('/:id', requireAuth, ah(async (req, res) => {
@@ -80,9 +88,11 @@ router.put('/:id', requireAuth, ah(async (req, res) => {
   if (!isOwner(req, o) && !reviewer) return res.status(403).json({ message: 'Modification non autorisée' });
   Object.assign(o, pick(req.body, FIELDS));
   // Une modification par l'encadrant repasse en validation
+  const wasStatus = o.status;
   if (!reviewer || !canManageTeam(req, o.team)) o.status = 'pending';
   else if (o.status === 'expired' && new Date(o.deadline) >= today()) o.status = 'approved';
   await o.save();
+  if (o.status === 'pending' && wasStatus !== 'pending') publish('offer.submitted', { actor: req.user, target: offerTarget(o), data: { team: String(o.team), resubmitted: true } });
   res.json(o);
 }));
 
@@ -95,6 +105,7 @@ router.patch('/:id/review', requireAuth, ah(async (req, res) => {
   o.reviewNote = req.body.note;
   o.reviewedBy = req.user._id;
   await o.save();
+  publish(o.status === 'approved' ? 'offer.approved' : 'offer.rejected', { actor: req.user, target: offerTarget(o), data: { team: String(o.team), note: o.reviewNote } });
   res.json(o);
 }));
 
@@ -118,6 +129,7 @@ router.post('/:id/apply', applyLimiter, uploadCV.single('cv'), ah(async (req, re
   const { name, email, message } = req.body;
   if (!name || !email || !/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ message: 'Nom et e-mail valides requis' });
   await Application.create({ offer: o._id, name, email, message: (message || '').slice(0, 3000), cvFile: req.file?.filename });
+  publish('application.received', { target: offerTarget(o), data: { offer: String(o._id), offerTitle: o.title, name, withCv: !!req.file } });
   res.status(201).json({ ok: true, message: 'Candidature envoyée. L’encadrant vous contactera par e-mail.' });
 }));
 

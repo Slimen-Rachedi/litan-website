@@ -10,6 +10,7 @@ import { requireAuth, requireStaff, requireEditor } from '../middleware/auth.js'
 import { uploadImage } from '../middleware/upload.js';
 import { cardProfile } from '../utils/visibility.js';
 import { buildAnnualReport } from '../utils/pdf.js';
+import { publish } from '../events/bus.js';
 
 const router = Router();
 
@@ -20,6 +21,7 @@ router.get('/settings', ah(async (_req, res) => res.json(await getSettings())));
 
 router.put('/settings', requireAuth, requireStaff, ah(async (req, res) => {
   const s = await getSettings();
+  publish('settings.updated', { actor: req.user, target: { kind: 'settings', id: 'main', label: 'Réglages du site' } });
   Object.assign(s, pick(req.body, ['labName', 'labName_en', 'acronym', 'tagline', 'tagline_en', 'about', 'about_en', 'mission', 'mission_en', 'directorName', 'address', 'email', 'phone', 'mapEmbedUrl', 'social']));
   await s.save();
   res.json(s);
@@ -53,7 +55,8 @@ const contactLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5 });
 router.post('/contact', contactLimiter, ah(async (req, res) => {
   const { name, email, subject, message } = req.body;
   if (!name || !email || !message || !/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ message: 'Champs requis manquants' });
-  await ContactMessage.create({ name, email, subject, message: message.slice(0, 5000) });
+  const msg = await ContactMessage.create({ name, email, subject, message: message.slice(0, 5000) });
+  publish('contact.received', { target: { kind: 'contact', id: msg._id, label: subject || name }, data: { name, subject } });
   res.status(201).json({ ok: true });
 }));
 router.get('/contact', requireAuth, requireStaff, ah(async (_req, res) => res.json(await ContactMessage.find().sort({ createdAt: -1 }))));
@@ -126,16 +129,17 @@ router.get('/report/:year', requireAuth, requireStaff, ah(async (req, res) => {
     Publication.find({ year, hidden: false }).sort({ type: 1, title: 1 }),
     Event.find({ start: { $gte: from, $lt: to } }).sort({ start: 1 }),
     Project.find({ $or: [{ startDate: { $lt: to }, endDate: { $gte: from } }, { startDate: { $lt: to }, endDate: null }, { status: 'ongoing' }] }),
-    User.find({ status: 'active', createdAt: { $gte: from, $lt: to } }),
+    User.find({ status: 'active', role: { $ne: 'admin' }, createdAt: { $gte: from, $lt: to } }),
     Team.find({ active: true }).lean(),
     User.aggregate([{ $match: { status: 'active', team: { $ne: null } } }, { $group: { _id: '$team', n: { $sum: 1 } } }]),
-    User.countDocuments({ status: 'active', memberType: 'permanent' }),
-    User.countDocuments({ status: 'active', memberType: 'associate' }),
+    User.countDocuments({ status: 'active', role: { $ne: 'admin' }, memberType: 'permanent' }),
+    User.countDocuments({ status: 'active', role: { $ne: 'admin' }, memberType: 'associate' }),
     Project.countDocuments({ status: 'ongoing' })
   ]);
   const cmap = Object.fromEntries(counts.map((c) => [c._id.toString(), c.n]));
   const teams = teamsRaw.map((t) => ({ ...t, memberCount: cmap[t._id.toString()] || 0 }));
   res.setHeader('Content-Type', 'application/pdf');
+  publish('document.generated', { actor: req.user, target: { kind: 'report', id: String(year), label: `Rapport d’activité ${year}` }, data: { document: 'annual-report', year } });
   res.setHeader('Content-Disposition', `inline; filename="rapport-activite-LITAN-${year}.pdf"`);
   buildAnnualReport(res, {
     year, settings, teams, publications, events, projects, newMembers,

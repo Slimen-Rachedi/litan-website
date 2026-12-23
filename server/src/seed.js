@@ -13,6 +13,8 @@ import Team from './models/Team.js';
 import Publication from './models/Publication.js';
 import { News, Event, Project, Equipment, Link, Settings, ContactMessage } from './models/Content.js';
 import { Offer, Application } from './models/Offer.js';
+import EventLog from './models/EventLog.js';
+import Notification from './models/Notification.js';
 
 const reset = process.argv.includes('--reset');
 const adminOnly = process.argv.includes('--admin-only');
@@ -24,7 +26,7 @@ async function main() {
   await connectDB(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/litan');
 
   if (reset) {
-    await Promise.all([User, Team, Publication, News, Event, Project, Equipment, Link, Settings, ContactMessage, Offer, Application].map((M) => M.deleteMany({})));
+    await Promise.all([User, Team, Publication, News, Event, Project, Equipment, Link, Settings, ContactMessage, Offer, Application, EventLog, Notification].map((M) => M.deleteMany({})));
     console.log('Base vidée.');
   }
 

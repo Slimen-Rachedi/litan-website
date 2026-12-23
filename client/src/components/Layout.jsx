@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LangContext';
 import { Avatar } from './ui';
+import NotificationBell from './NotificationBell';
 
 function Logo() {
   return (
@@ -82,6 +83,7 @@ export default function Layout() {
               </button>
               {user ? (
                 <div className="user-menu">
+                  <NotificationBell />
                   <Link to="/espace" className="user-chip">
                     <Avatar user={user} size={30} />
                     <span>{user.firstName}</span>

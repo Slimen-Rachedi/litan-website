@@ -18,6 +18,7 @@ Site officiel du laboratoire **LITAN** : vitrine publique (équipes, membres, pu
 | Équipements | Fiches (description, photos, caractéristiques), bouton **« Réserver »** visible uniquement par les membres, prêt pour le futur système de réservation |
 | Offres | Stage / PFE / thèse / post-doc, **validation** par le responsable ou le directeur, **expiration automatique**, contact par e-mail, **candidature en ligne** (CV PDF privé) |
 | Liens utiles | Liens publics ou réservés aux membres, gérés depuis l’interface |
+| Événements et notifications | **Bus d’événements** (chaque action importante publie un événement, enregistré dans un **journal** consultable par la direction) et **notifications** internes (cloche avec compteur, page « Mes notifications ») + e-mail si un serveur SMTP est configuré |
 | Direction | Tableau de bord (statistiques), validation des comptes et des offres, messages de contact, réglages du site, **rapport d’activité annuel PDF** |
 
 ---
@@ -69,6 +70,18 @@ npm run seed -- --reset           # VIDE la base puis recrée tout
 ```
 
 ---
+
+## Tests de recette automatisés
+
+Avec les données de démonstration (`npm run seed`) et le serveur lancé :
+
+```bash
+cd server
+npm run test:recette                                   # http://localhost:5000
+BASE_URL=https://litan.onrender.com npm run test:recette   # environnement de recette
+```
+
+Le script vérifie 41 points (pages publiques, contrôle d’accès, formulaires, événements, notifications, PDF) et crée quelques données de test : à lancer sur une base de recette, pas en production.
 
 ## Configurer la connexion Google (compte de l’école)
 

@@ -18,6 +18,7 @@ export function AdminLayout() {
         <NavLink to="/admin/contenus">{t('admin.content')}</NavLink>
         <NavLink to="/admin/offres">{t('space.review')}</NavLink>
         <NavLink to="/admin/messages">{t('admin.messages')}</NavLink>
+        <NavLink to="/admin/journal">{t('admin.journal')}</NavLink>
         <NavLink to="/admin/reglages">{t('admin.settings')}</NavLink>
         <NavLink to="/espace">← {t('space.title')}</NavLink>
       </aside>
@@ -67,7 +68,8 @@ export function Dashboard() {
 // ---------------- Comptes ----------------
 function InviteModal({ onClose, onDone }) {
   const { t } = useLang();
-  const [f, setF] = useState({ email: '', firstName: '', lastName: '', memberType: 'permanent', category: 'enseignant-chercheur', team: '' });
+  const [f, setF] = useState({ email: '', firstName: '', lastName: '', memberType: 'permanent', category: 'enseignant-chercheur', team: '', role: 'member', withPassword: true });
+  const isSchool = /@estin\.dz$/i.test(f.email.trim());
   const [link, setLink] = useState(null);
   const [err, setErr] = useState(null);
   const submit = async (e) => {
@@ -100,6 +102,10 @@ function InviteModal({ onClose, onDone }) {
           <Field field={{ name: 'memberType', label: t('admin.memberType'), type: 'select', required: true, options: [{ value: 'permanent', label: t('members.permanent') }, { value: 'associate', label: t('members.associate') }] }} value={f.memberType} onChange={(v) => setF({ ...f, memberType: v })} />
           <Field field={{ name: 'category', label: 'Catégorie', type: 'select', required: true, options: cats }} value={f.category} onChange={(v) => setF({ ...f, category: v })} />
           <Field field={{ name: 'team', label: t('common.team'), type: 'team' }} value={f.team} onChange={(v) => setF({ ...f, team: v })} />
+          <Field field={{ name: 'role', label: t('admin.role'), type: 'select', required: true, options: [{ value: 'member', label: t('admin.roles.member') }, { value: 'director', label: t('admin.roles.director') }] }} value={f.role} onChange={(v) => setF({ ...f, role: v })} />
+          {isSchool && (
+            <Field field={{ name: 'withPassword', label: 'Connexion par mot de passe (lien d’activation)', type: 'checkbox', full: true, help: 'À cocher tant que la connexion Google n’est pas configurée : la personne choisit son mot de passe via le lien. Elle pourra aussi utiliser Google plus tard.' }} value={f.withPassword} onChange={(v) => setF({ ...f, withPassword: v })} />
+          )}
           <ErrorBox error={err} />
           <div className="form-actions field-full"><button className="btn">{t('common.create')}</button></div>
         </form>
@@ -186,7 +192,7 @@ export function Users() {
                         {u.status === 'pending' && <><button className="btn btn-small" onClick={() => patch(u, { status: 'active' })}>✓ {t('admin.approve')}</button><button className="btn btn-small btn-ghost" onClick={() => patch(u, { status: 'rejected' })}>{t('admin.reject')}</button></>}
                         {u.status === 'active' && <button className="btn btn-small btn-ghost" onClick={() => patch(u, { status: 'disabled' })}>{t('admin.disable')}</button>}
                         {['disabled', 'rejected'].includes(u.status) && <button className="btn btn-small btn-ghost" onClick={() => patch(u, { status: 'active' })}>{t('admin.enable')}</button>}
-                        {u.authProvider === 'local' && <button className="btn btn-small btn-ghost" onClick={() => reinvite(u)}>🔗</button>}
+                        <button className="btn btn-small btn-ghost" title="Nouveau lien d’activation / mot de passe" onClick={() => reinvite(u)}>🔗</button>
                         <button className="btn btn-small btn-danger" onClick={() => del(u)}>✕</button>
                       </>
                     )}

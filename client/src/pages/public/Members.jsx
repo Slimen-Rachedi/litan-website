@@ -61,7 +61,7 @@ const linkHref = (k, v) => (k === 'orcid' && !/^https?:/.test(v) ? `https://orci
 export function MemberDetail() {
   const { id } = useParams();
   const { t, tr, lang } = useLang();
-  const { user } = useAuth();
+  const { user, isStaff } = useAuth();
   const { data: m, loading, error } = useFetch(`/users/${id}`);
   if (loading) return <Loader />;
   if (error) return <div className="container section"><div className="alert">{error.status === 403 ? t('members.restricted') : error.message}</div>{!user && <Link to="/connexion" className="btn">{t('nav.login')}</Link>}</div>;
@@ -83,11 +83,11 @@ export function MemberDetail() {
               {m.memberType === 'associate' && <span className="tag tag-light">{t('members.associate')}</span>}
             </div>
           </div>
-          <div className="cv-buttons">
+          {user && (user._id === m._id || isStaff) && <div className="cv-buttons">
             <span>{t('members.cv')}</span>
             <a className="btn btn-light btn-small" href={apiUrl(`/users/${m._id}/cv?template=classic&lang=${lang}`)} target="_blank" rel="noreferrer">{t('members.cvClassic')}</a>
             <a className="btn btn-outline-light btn-small" href={apiUrl(`/users/${m._id}/cv?template=modern&lang=${lang}`)} target="_blank" rel="noreferrer">{t('members.cvModern')}</a>
-          </div>
+          </div>}
         </div>
       </header>
       <div className="container section two-cols wide-left">

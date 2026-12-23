@@ -89,7 +89,15 @@ const en = {
     role: 'Role', roles: { member: 'Member', director: 'Director', admin: 'Administrator' }, memberType: 'Type',
     statuses: { pending: 'Pending', active: 'Active', rejected: 'Rejected', disabled: 'Disabled' },
     pubsByYear: 'Publications per year', pubsByTeam: 'Publications per team', membersByCategory: 'Members by category',
+    journal: 'Event log', refresh: 'Refresh', event: 'Event', actor: 'Actor', target: 'Object', eventsCount: 'recorded events',
+    journalHelp: 'Every important action publishes an event on the site bus: it is recorded here, then delivered to subscribers (in-app notifications and emails).',
     unread: 'unread', pendingOffers: 'positions to review', pendingUsers: 'accounts to review'
+  },
+  notif: {
+    title: 'Notifications', readAll: 'Mark all as read', seeAll: 'See all notifications', empty: 'No notifications.',
+    unread: 'Unread', markRead: 'Mark as read', markUnread: 'Mark as unread',
+    emailPref: 'Also receive my notifications by email',
+    emailOn: 'Email delivery is enabled on this site.', emailOff: 'Email delivery is not configured yet (SMTP server): only in-app notifications are sent.'
   },
   footer: { rights: 'All rights reserved', privacy: 'Personal data: each member controls the visibility of their information (Law 18-07).' }
 };

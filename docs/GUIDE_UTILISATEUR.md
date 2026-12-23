@@ -44,7 +44,7 @@ Ce guide s’adresse aux **membres**, aux **responsables d’équipe** et au **d
 N’oubliez pas **Enregistrer**.
 
 ### Mon CV
-Boutons **CV (modèle classique)** / **CV (modèle moderne)** : un PDF est généré à partir de votre profil et de vos publications, dans la langue du site (bouton FR/EN en haut). Les visiteurs qui téléchargent votre CV ne voient que vos informations publiques.
+Boutons **CV (modèle classique)** / **CV (modèle moderne)** : un PDF est généré à partir de votre profil et de vos publications, dans la langue du site (bouton FR/EN en haut). Le CV n’est accessible qu’à vous-même (et à la direction du laboratoire) : il n’apparaît pas sur votre fiche publique.
 
 ---
 

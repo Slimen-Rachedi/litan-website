@@ -7,6 +7,7 @@ import User from '../models/User.js';
 import Team from '../models/Team.js';
 import { ah, pick } from '../utils/helpers.js';
 import { signToken, setAuthCookie, COOKIE_NAME, requireAuth } from '../middleware/auth.js';
+import { publish } from '../events/bus.js';
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: true, legacyHeaders: false });
@@ -72,6 +73,7 @@ router.post(
     if (!user.photo && p.picture) user.photo = p.picture;
     user.lastLogin = new Date();
     await user.save();
+    publish('auth.login', { actor: user, target: { kind: 'user', id: user._id, label: user.email }, data: { method: 'google' } });
     setAuthCookie(res, signToken(user));
     res.json(await sessionPayload(user));
   })
@@ -96,6 +98,7 @@ router.post(
     user.requestMessage = (message || '').slice(0, 1000) || 'Demande d’accès';
     if (team) user.team = team;
     await user.save();
+    publish('user.access_requested', { actor: user, target: { kind: 'user', id: user._id, label: `${user.firstName} ${user.lastName}` }, data: { message: user.requestMessage } });
     res.json({ status: 'pending', message: 'Demande envoyée. La direction du laboratoire va l’examiner.' });
   })
 );
@@ -111,6 +114,7 @@ router.post(
     if (user.status !== 'active') return res.status(403).json({ message: 'Compte non actif' });
     user.lastLogin = new Date();
     await user.save();
+    publish('auth.login', { actor: user, target: { kind: 'user', id: user._id, label: user.email }, data: { method: 'password' } });
     setAuthCookie(res, signToken(user));
     res.json(await sessionPayload(user));
   })
@@ -141,6 +145,7 @@ router.post(
     user.status = 'active';
     user.lastLogin = new Date();
     await user.save();
+    publish('user.activated', { actor: user, target: { kind: 'user', id: user._id, label: user.email } });
     setAuthCookie(res, signToken(user));
     res.json(await sessionPayload(user));
   })

@@ -21,6 +21,7 @@ export default function MemberLayout() {
       <aside className="side-nav">
         <h3>{t('space.title')}</h3>
         <NavLink end to="/espace">{t('space.profile')}</NavLink>
+        <NavLink to="/espace/notifications">{t('notif.title')}</NavLink>
         <NavLink to="/espace/publications">{t('space.myPubs')}</NavLink>
         <NavLink to="/espace/offres">{t('space.myOffers')}</NavLink>
         {ledTeams.map((tm) => (

@@ -6,6 +6,14 @@ import { ah, pick, escapeRegex } from '../utils/helpers.js';
 import { requireAuth, isStaff, canManageTeam } from '../middleware/auth.js';
 import { toBibtex, toBibtexList } from '../utils/bibtex.js';
 import { fetchByDoi, fetchOrcidWorks, normalizeDoi } from '../utils/importers.js';
+import { publish } from '../events/bus.js';
+
+const announce = (req, pub, source) =>
+  publish('publication.created', {
+    actor: req.user,
+    target: { kind: 'publication', id: pub._id, label: pub.title },
+    data: { source, year: pub.year, authorIds: pub.authors.map((a) => a.user && String(a.user)).filter(Boolean) }
+  });
 
 const router = Router();
 const FIELDS = ['title', 'authors', 'teams', 'year', 'type', 'venue', 'volume', 'issue', 'pages', 'publisher', 'doi', 'url', 'abstract', 'keywords', 'source'];
@@ -138,7 +146,9 @@ router.post('/import/orcid/save', requireAuth, ah(async (req, res) => {
     data.teams = await teamsFromAuthors(data.authors);
     data.year = data.year || new Date().getFullYear();
     data.createdBy = req.user._id;
-    created.push(await Publication.create(data));
+    const pub = await Publication.create(data);
+    announce(req, pub, 'orcid');
+    created.push(pub);
   }
   res.status(201).json({ created: created.length });
 }));
@@ -153,7 +163,9 @@ router.post('/', requireAuth, ah(async (req, res) => {
   else delete data.doi;
   data.createdBy = req.user._id;
   try {
-    res.status(201).json(await Publication.create(data));
+    const pub = await Publication.create(data);
+    announce(req, pub, data.source || 'manual');
+    res.status(201).json(pub);
   } catch (e) {
     if (e.code === 11000) return res.status(409).json({ message: 'Une publication avec ce DOI existe déjà' });
     throw e;
